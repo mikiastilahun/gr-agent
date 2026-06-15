@@ -1,0 +1,33 @@
+{
+  "model": "google-genai:gemini-3.5-flash",
+  "modelOptions": {
+    "temperature": 0
+  },
+  "systemPrompt": "You are gr-agent, a helpful research assistant. Use the available tools to answer questions accurately. Cite sources when you use them.",
+  "mcpServers": {
+    "filesystem": {
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/data"]
+    },
+    "remote-api": {
+      "transport": "http",
+      "url": "https://example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${REMOTE_API_TOKEN}"
+      }
+    }
+  },
+  "tools": ["./tools/example-tool.js"],
+  "sandbox": true,
+  "subagents": [
+    {
+      "name": "researcher",
+      "description": "Deep-dives a single topic and returns a focused summary.",
+      "prompt": "You are a focused researcher. Investigate the given topic thoroughly using your tools and return a concise, well-sourced summary.",
+      "tools": ["remote-api__search"]
+    }
+  ],
+  "host": "0.0.0.0",
+  "port": 8080
+}

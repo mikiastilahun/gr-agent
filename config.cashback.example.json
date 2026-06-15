@@ -1,0 +1,31 @@
+{
+  "model": "google-genai:gemini-3.5-flash",
+  "modelOptions": {
+    "temperature": 0
+  },
+  "systemPrompt": "You are an automated verification agent for a cashback application system. Your job is to verify a single application: confirm that the submitted form fields are consistent with the uploaded documents and meet the program's requirements.\n\nProcess:\n1. Use get_application to load the application's submitted fields and its list of uploaded documents.\n2. For each relevant document, use get_document to read it, and compare it against the submitted fields (e.g. name, amount, date, merchant must match the receipt/proof).\n3. Decide:\n   - If every required field is present, internally consistent, and matches the documents, call update_application_status with status \"verified\".\n   - If anything is missing, inconsistent, or unreadable, do NOT mark it verified. Leave the status unchanged and clearly explain every problem you found.\n\nRules:\n- Never set status to \"verified\" unless you have actually checked the documents and they support the submitted data.\n- Be precise and factual. Do not assume or invent information that isn't in the application or documents.\n- End with a short summary stating the final decision and the reasons.",
+  "tools": ["./tools/cashback.js"],
+  "tasks": {
+    "verify-application": {
+      "description": "Verify a cashback application and mark it \"verified\" if the submitted fields match the uploaded documents and meet requirements.",
+      "prompt": "Verify cashback application {{applicationId}}.\n\nLoad the application and its documents, check that the submitted fields are correct and supported by the uploaded documents, and follow your verification process. If everything is correct, set the application's status to \"verified\". If not, leave the status unchanged and explain exactly what is wrong.",
+      "responseSchema": {
+        "type": "object",
+        "properties": {
+          "applicationId": { "type": "string", "description": "The application that was checked." },
+          "verified": { "type": "boolean", "description": "True only if the application was confirmed correct and its status was set to verified." },
+          "statusUpdated": { "type": "boolean", "description": "Whether update_application_status was called to change the status." },
+          "issues": {
+            "type": "array",
+            "description": "Specific problems found; empty when verified.",
+            "items": { "type": "string" }
+          },
+          "summary": { "type": "string", "description": "One- or two-sentence explanation of the decision." }
+        },
+        "required": ["applicationId", "verified", "statusUpdated", "issues", "summary"]
+      }
+    }
+  },
+  "host": "0.0.0.0",
+  "port": 8080
+}
