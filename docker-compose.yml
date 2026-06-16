@@ -14,11 +14,10 @@ services:
       CONFIG_PATH: /app/config.json
       # Shell + filesystem access to the container so the agent can act on it.
       SANDBOX: ${SANDBOX:-true}
-      # Used by the cashback example tools (tools/cashback.js); harmless if unused.
-      CASHBACK_API_URL: ${CASHBACK_API_URL:-}
-      CASHBACK_API_TOKEN: ${CASHBACK_API_TOKEN:-}
     volumes:
       # Inject the deployment-specific config (and any custom tool modules it
       # references) without rebuilding the image.
       - ./config.json:/app/config.json:ro
+      # Custom tool modules referenced by config.json "tools" (e.g. ./tools/*.js).
+      - ./tools:/app/tools:ro
     restart: unless-stopped

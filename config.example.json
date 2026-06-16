@@ -8,14 +8,7 @@
     "filesystem": {
       "transport": "stdio",
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/data"]
-    },
-    "remote-api": {
-      "transport": "http",
-      "url": "https://example.com/mcp",
-      "headers": {
-        "Authorization": "Bearer ${REMOTE_API_TOKEN}"
-      }
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"]
     }
   },
   "tools": ["./tools/example-tool.js"],
@@ -25,9 +18,28 @@
       "name": "researcher",
       "description": "Deep-dives a single topic and returns a focused summary.",
       "prompt": "You are a focused researcher. Investigate the given topic thoroughly using your tools and return a concise, well-sourced summary.",
-      "tools": ["remote-api__search"]
+      "tools": ["filesystem__read_text_file", "filesystem__search_files"]
     }
   ],
+  "tasks": {
+    "summarize": {
+      "description": "Summarize a block of text in 2-3 sentences.",
+      "prompt": "Summarize the following text in 2-3 concise sentences:\n\n{{text}}"
+    },
+    "sentiment": {
+      "description": "Classify the sentiment of a text and return a structured verdict.",
+      "prompt": "Analyze the sentiment of the following text, then return the structured result.\n\n{{text}}",
+      "responseSchema": {
+        "type": "object",
+        "properties": {
+          "sentiment": { "type": "string", "enum": ["positive", "negative", "neutral"] },
+          "confidence": { "type": "number" },
+          "summary": { "type": "string" }
+        },
+        "required": ["sentiment", "confidence", "summary"]
+      }
+    }
+  },
   "host": "0.0.0.0",
   "port": 8080
 }

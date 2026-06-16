@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>gr-agent</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1f242d;
+      --border: #2a313c;
+      --text: #e6e9ef;
+      --muted: #8b93a1;
+      --accent: #5b9dff;
+      --tool: #c9a227;
+      --error: #ff6b6b;
+      --ok: #57c279;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 16px; font-weight: 600; }
+    header .model { color: var(--muted); font-size: 13px; flex: 1; }
+    header button.ghost {
+      background: transparent; color: var(--muted); border: 1px solid var(--border);
+      height: 32px; padding: 0 12px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    }
+    header button.ghost:hover { color: var(--text); border-color: var(--muted); }
+
+    .body { flex: 1; display: flex; min-height: 0; }
+
+    /* ---- sidebar ---- */
+    aside {
+      width: 320px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 16px;
+      background: #0c0e12;
+    }
+    aside.hidden { display: none; }
+    .sect { margin-bottom: 20px; }
+    .sect h2 {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); margin: 0 0 8px; font-weight: 600;
+    }
+    .kv { font-size: 13px; margin-bottom: 4px; word-break: break-word; }
+    .kv .k { color: var(--muted); }
+    .pill {
+      display: inline-block; font-family: ui-monospace, Menlo, monospace; font-size: 12px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 5px;
+      padding: 2px 7px; margin: 0 4px 4px 0; color: var(--text);
+    }
+    .pill.tool { border-left: 2px solid var(--tool); }
+    .pill.custom { border-left: 2px solid var(--accent); }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 11px; margin-bottom: 8px;
+    }
+    .card .title { font-weight: 600; font-size: 13.5px; display: flex; align-items: center; gap: 7px; }
+    .card .meta { color: var(--muted); font-size: 12px; font-family: ui-monospace, Menlo, monospace; word-break: break-all; margin-top: 3px; }
+    .card .desc { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+    .badge { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot.on { background: var(--ok); }
+    .dot.off { background: var(--muted); }
+    details.sys summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+    details.sys p { white-space: pre-wrap; font-size: 12.5px; color: var(--text); margin: 8px 0 0; }
+    .empty { color: var(--muted); font-size: 12.5px; font-style: italic; }
+
+    /* task picker */
+    .task-fields { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .task-fields label { font-size: 11px; color: var(--muted); }
+    .task-fields textarea {
+      width: 100%; resize: vertical; min-height: 38px; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px;
+    }
+    .task-fields textarea:focus { outline: none; border-color: var(--accent); }
+    button.task-run {
+      margin-top: 8px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    button.task-run:hover:not(:disabled) { border-color: var(--accent); }
+    button.task-run:disabled { opacity: 0.5; cursor: default; }
+    .verdict-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 10px 0 4px; }
+    pre.verdict {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; margin: 0; font-size: 12.5px; overflow-x: auto;
+      font-family: ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word;
+    }
+
+    /* ---- chat ---- */
+    .chat { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    main {
+      flex: 1; overflow-y: auto; padding: 20px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .exchange { display: flex; flex-direction: column; gap: 10px; max-width: 820px; width: 100%; align-self: center; }
+    .prompt {
+      align-self: flex-end; background: var(--accent); color: #fff;
+      padding: 9px 13px; border-radius: 12px 12px 2px 12px; max-width: 80%;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .answer { background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 12px 12px 12px 2px; }
+    .answer .text { white-space: pre-wrap; word-break: break-word; }
+    .answer .text:empty::after { content: "…"; color: var(--muted); }
+    .tools { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .tool {
+      font-family: ui-monospace, Menlo, monospace; font-size: 12.5px;
+      background: var(--panel-2); border: 1px solid var(--border); border-left: 3px solid var(--tool);
+      border-radius: 6px; padding: 7px 10px;
+    }
+    .tool .name { color: var(--tool); font-weight: 600; }
+    .tool .args, .tool .result { color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+    .tool .result { margin-top: 4px; color: #9fd29f; }
+    .err { color: var(--error); white-space: pre-wrap; }
+    .cursor::after { content: "▋"; color: var(--muted); animation: blink 1s steps(2) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    main:empty::before { content: "Send a prompt to the agent."; color: var(--muted); margin: auto; }
+
+    footer { border-top: 1px solid var(--border); padding: 14px 20px; }
+    footer .wrap { max-width: 820px; width: 100%; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end; }
+    textarea {
+      flex: 1; resize: none; background: var(--panel); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px;
+      font: inherit; min-height: 46px; max-height: 200px;
+    }
+    textarea:focus { outline: none; border-color: var(--accent); }
+    button.send {
+      background: var(--accent); color: #fff; border: 0; border-radius: 10px;
+      padding: 0 18px; height: 46px; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    button.send:disabled { opacity: 0.5; cursor: default; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>gr-agent</h1>
+    <span class="model" id="model"></span>
+    <button class="ghost" id="toggle">Hide details</button>
+  </header>
+
+  <div class="body">
+    <aside id="sidebar"><div class="empty">Loading…</div></aside>
+    <div class="chat">
+      <main id="log"></main>
+      <footer>
+        <div class="wrap">
+          <textarea id="input" placeholder="Ask the agent…  (⌘/Ctrl+Enter to send)"></textarea>
+          <button class="send" id="send">Send</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    const log = document.getElementById("log");
+    const input = document.getElementById("input");
+    const sendBtn = document.getElementById("send");
+    const modelEl = document.getElementById("model");
+    const sidebar = document.getElementById("sidebar");
+    const toggle = document.getElementById("toggle");
+
+    toggle.addEventListener("click", () => {
+      const hidden = sidebar.classList.toggle("hidden");
+      toggle.textContent = hidden ? "Show details" : "Hide details";
+    });
+
+    // ---- Info sidebar ----
+    const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+    function sect(title, inner) {
+      return `<div class="sect"><h2>${esc(title)}</h2>${inner}</div>`;
+    }
+
+    function renderInfo(info) {
+      modelEl.textContent = info.model || "";
+      const parts = [];
+
+      // Model + sandbox
+      let head = `<div class="kv"><span class="k">model</span> ${esc(info.model)}</div>`;
+      if (info.modelOptions) head += `<div class="kv"><span class="k">options</span> ${esc(JSON.stringify(info.modelOptions))}</div>`;
+      const sb = info.sandbox || {};
+      head += `<div class="kv"><span class="dot ${sb.enabled ? "on" : "off"}"></span> sandbox ${sb.enabled ? "enabled" : "off"}${sb.enabled && sb.rootDir ? " · " + esc(sb.rootDir) : ""}</div>`;
+      parts.push(sect("Agent", head));
+
+      // MCP servers
+      const servers = info.mcpServers || [];
+      parts.push(sect(`MCP servers (${servers.length})`, servers.length
+        ? servers.map((s) => `
+            <div class="card">
+              <div class="title">${esc(s.name)} <span class="badge">${esc(s.transport)}</span></div>
+              <div class="meta">${esc(s.target)}</div>
+              <div style="margin-top:6px">${(s.tools || []).map((t) => `<span class="pill tool">${esc(t.split("__").slice(1).join("__") || t)}</span>`).join("") || '<span class="empty">no tools</span>'}</div>
+            </div>`).join("")
+        : '<div class="empty">none</div>'));
+
+      // Custom tools
+      const custom = info.customTools || [];
+      parts.push(sect(`Custom tools (${custom.length})`, custom.length
+        ? custom.map((t) => `<span class="pill custom">${esc(t)}</span>`).join("")
+        : '<div class="empty">none</div>'));
+
+      // Subagents
+      const subs = info.subagents || [];
+      parts.push(sect(`Subagents (${subs.length})`, subs.length
+        ? subs.map((s) => `
+            <div class="card">
+              <div class="title">${esc(s.name)}</div>
+              <div class="desc">${esc(s.description || "")}</div>
+              ${s.tools ? `<div style="margin-top:6px">${s.tools.map((t) => `<span class="pill">${esc(t)}</span>`).join("")}</div>` : ""}
+            </div>`).join("")
+        : '<div class="empty">none</div>'));
+
+      // Tasks — interactive: one field per template variable + a Run button.
+      const tasks = info.tasks || [];
+      parts.push(sect(`Tasks (${tasks.length})`, tasks.length
+        ? tasks.map((t) => {
+            const vars = t.variables || [];
+            const fields = vars.length
+              ? `<div class="task-fields">${vars.map((v) =>
+                  `<label>${esc(v)}</label><textarea data-var="${esc(v)}" placeholder="${esc(v)}"></textarea>`).join("")}</div>`
+              : "";
+            return `
+              <div class="card task" data-task="${esc(t.name)}">
+                <div class="title">${esc(t.name)} ${t.structured ? '<span class="badge">structured</span>' : ""}</div>
+                ${t.description ? `<div class="desc">${esc(t.description)}</div>` : ""}
+                ${fields}
+                <button class="task-run">Run task</button>
+              </div>`;
+          }).join("")
+        : '<div class="empty">none</div>'));
+
+      // System prompt (collapsed)
+      parts.push(sect("System prompt",
+        `<details class="sys"><summary>show</summary><p>${esc(info.systemPrompt || "")}</p></details>`));
+
+      sidebar.innerHTML = parts.join("");
+
+      // Wire up the task Run buttons.
+      sidebar.querySelectorAll(".task .task-run").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const card = btn.closest(".task");
+          const name = card.dataset.task;
+          const body = {};
+          card.querySelectorAll("[data-var]").forEach((el) => { body[el.dataset.var] = el.value; });
+          runTask(name, body, btn);
+        });
+      });
+    }
+
+    // Trigger a named task (POST /run/:task). Synchronous — shows the run record
+    // (output + structured verdict) in the conversation log when it completes.
+    async function runTask(name, body, btn) {
+      if (btn) btn.disabled = true;
+      const exchange = document.createElement("div");
+      exchange.className = "exchange";
+      const prompt = document.createElement("div");
+      prompt.className = "prompt";
+      const filled = Object.entries(body).filter(([, v]) => v !== "");
+      prompt.textContent = "▶ task: " + name + (filled.length ? "\n" + JSON.stringify(Object.fromEntries(filled)) : "");
+      const answer = document.createElement("div");
+      answer.className = "answer";
+      const textDiv = document.createElement("div");
+      textDiv.className = "text cursor";
+      answer.append(textDiv);
+      exchange.append(prompt, answer);
+      log.append(exchange);
+      log.scrollTop = log.scrollHeight;
+
+      try {
+        const res = await fetch("/run/" + encodeURIComponent(name), {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const rec = await res.json();
+        textDiv.classList.remove("cursor");
+        if (!res.ok) throw new Error(rec.error || ("HTTP " + res.status));
+        textDiv.textContent = rec.output || "(no text output)";
+        if (rec.verdict != null) {
+          const label = document.createElement("div");
+          label.className = "verdict-label";
+          label.textContent = "verdict";
+          const pre = document.createElement("pre");
+          pre.className = "verdict";
+          pre.textContent = JSON.stringify(rec.verdict, null, 2);
+          answer.append(label, pre);
+        }
+        if (rec.status === "failed" && rec.error) {
+          const e = document.createElement("div");
+          e.className = "err";
+          e.textContent = "⚠ " + rec.error;
+          answer.append(e);
+        }
+      } catch (err) {
+        textDiv.classList.remove("cursor");
+        textDiv.textContent = "";
+        const e = document.createElement("div");
+        e.className = "err";
+        e.textContent = "⚠ " + (err && err.message ? err.message : String(err));
+        answer.append(e);
+      } finally {
+        if (btn) btn.disabled = false;
+        log.scrollTop = log.scrollHeight;
+      }
+    }
+
+    fetch("/agent/info")
+      .then((r) => r.json())
+      .then(renderInfo)
+      .catch((e) => { sidebar.innerHTML = `<div class="err">Failed to load info: ${esc(e.message || e)}</div>`; });
+
+    // ---- Chat / streaming ----
+    function autoGrow() {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 200) + "px";
+    }
+    input.addEventListener("input", autoGrow);
+    input.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); submit(); }
+    });
+    sendBtn.addEventListener("click", submit);
+
+    let busy = false;
+
+    async function submit() {
+      const text = input.value.trim();
+      if (!text || busy) return;
+      busy = true;
+      sendBtn.disabled = true;
+      input.value = "";
+      autoGrow();
+
+      const exchange = document.createElement("div");
+      exchange.className = "exchange";
+      const prompt = document.createElement("div");
+      prompt.className = "prompt";
+      prompt.textContent = text;
+      const answer = document.createElement("div");
+      answer.className = "answer";
+      const tools = document.createElement("div");
+      tools.className = "tools";
+      const textDiv = document.createElement("div");
+      textDiv.className = "text cursor";
+      answer.append(tools, textDiv);
+      exchange.append(prompt, answer);
+      log.append(exchange);
+      log.scrollTop = log.scrollHeight;
+
+      const toolEls = {};
+
+      try {
+        const res = await fetch("/agent/stream", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ input: text }),
+        });
+        if (!res.ok || !res.body) throw new Error("HTTP " + res.status + " " + (await res.text()).slice(0, 300));
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf("\n")) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (line) handle(JSON.parse(line));
+          }
+          log.scrollTop = log.scrollHeight;
+        }
+      } catch (err) {
+        const e = document.createElement("div");
+        e.className = "err";
+        e.textContent = "⚠ " + (err && err.message ? err.message : String(err));
+        answer.append(e);
+      } finally {
+        textDiv.classList.remove("cursor");
+        busy = false;
+        sendBtn.disabled = false;
+        input.focus();
+        log.scrollTop = log.scrollHeight;
+      }
+
+      function handle(evt) {
+        if (evt.type === "token") {
+          textDiv.textContent += evt.text;
+        } else if (evt.type === "tool") {
+          const el = document.createElement("div");
+          el.className = "tool";
+          const args = evt.args && Object.keys(evt.args).length ? "(" + JSON.stringify(evt.args) + ")" : "()";
+          el.innerHTML = '<span class="name"></span><span class="args"></span>';
+          el.querySelector(".name").textContent = "→ " + evt.name;
+          el.querySelector(".args").textContent = " " + args;
+          tools.append(el);
+          toolEls[evt.name] = el;
+        } else if (evt.type === "tool_result") {
+          const el = toolEls[evt.name];
+          if (el) {
+            const r = document.createElement("div");
+            r.className = "result";
+            r.textContent = "↩ " + String(evt.content).slice(0, 500);
+            el.append(r);
+          }
+        } else if (evt.type === "error") {
+          const e = document.createElement("div");
+          e.className = "err";
+          e.textContent = "⚠ " + evt.message;
+          answer.append(e);
+        }
+      }
+    }
+
+    input.focus();
+  </script>
+</body>
+</html>

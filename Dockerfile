@@ -40,6 +40,9 @@ RUN npm install --omit=dev
 
 COPY --from=build /app/dist ./dist
 
+# Static browser UI served at GET /agent (express reads ./public at runtime).
+COPY public ./public
+
 # Working directory the agent's sandbox reads/writes by default.
 RUN mkdir -p /workspace
 ENV SANDBOX_ROOT=/workspace
