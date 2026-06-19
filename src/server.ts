@@ -99,7 +99,7 @@ export async function startServer(built: BuiltAgent, config: AgentConfig): Promi
       res.end();
     } catch (err) {
       if (!res.headersSent) res.status(500);
-      res.end(JSON.stringify({ error: (err as Error).message }));
+      res.end(JSON.stringify({ error: (err as Error).message }) + "\n");
     }
   });
 
