@@ -1,9 +1,9 @@
 {
-  "model": "google-genai:gemini-3.5-flash",
-  "modelOptions": {
-    "temperature": 0
-  },
-  "systemPrompt": "You are gr-agent, a helpful research assistant. Use the available tools to answer questions accurately. Cite sources when you use them.",
+  "model": "google:gemini-2.5-flash",
+  "modelSettings": { "temperature": 0 },
+  "systemPrompt": "You are gr-agent, a helpful research assistant. Use the available tools to answer accurately. Cite sources when you use them.",
+  "maxSteps": 50,
+  "builtins": { "planning": true, "filesystem": true },
   "mcpServers": {
     "filesystem": {
       "transport": "stdio",
@@ -13,14 +13,7 @@
   },
   "tools": ["./tools/example-tool.js"],
   "sandbox": true,
-  "subagents": [
-    {
-      "name": "researcher",
-      "description": "Deep-dives a single topic and returns a focused summary.",
-      "prompt": "You are a focused researcher. Investigate the given topic thoroughly using your tools and return a concise, well-sourced summary.",
-      "tools": ["filesystem__read_text_file", "filesystem__search_files"]
-    }
-  ],
+  "subagents": [],
   "tasks": {
     "summarize": {
       "description": "Summarize a block of text in 2-3 sentences.",

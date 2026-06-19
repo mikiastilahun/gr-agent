@@ -195,7 +195,7 @@
 
       // Model + sandbox
       let head = `<div class="kv"><span class="k">model</span> ${esc(info.model)}</div>`;
-      if (info.modelOptions) head += `<div class="kv"><span class="k">options</span> ${esc(JSON.stringify(info.modelOptions))}</div>`;
+      if (info.modelSettings) head += `<div class="kv"><span class="k">settings</span> ${esc(JSON.stringify(info.modelSettings))}</div>`;
       const sb = info.sandbox || {};
       head += `<div class="kv"><span class="dot ${sb.enabled ? "on" : "off"}"></span> sandbox ${sb.enabled ? "enabled" : "off"}${sb.enabled && sb.rootDir ? " · " + esc(sb.rootDir) : ""}</div>`;
       parts.push(sect("Agent", head));

@@ -1,6 +1,6 @@
 # gr-agent
 
-A generic, deployment-configurable agent built on [LangGraph DeepAgents](https://docs.langchain.com/oss/javascript/deepagents/overview).
+A generic, deployment-configurable agent built on the [Vercel AI SDK](https://sdk.vercel.ai/).
 
 One image, many agents. Everything that makes an agent specific — its **model
 provider**, **system prompt**, **MCP servers**, **custom tools**, **subagents**,
@@ -22,7 +22,7 @@ cp config.example.json config.json
 # 2. Build and run. Mount the config (and tool modules it references); pass a key.
 docker build -t gr-agent .
 docker run --rm -p 8080:8080 \
-  -e MODEL=google-genai:gemini-3.5-flash \
+  -e MODEL=google:gemini-2.5-flash \
   -e GOOGLE_API_KEY=your_key_here \
   -v "$PWD/config.json:/app/config.json:ro" \
   -v "$PWD/tools:/app/tools:ro" \
@@ -86,7 +86,7 @@ config.json / env  ──►  loadConfig  ──►  buildAgent ─┬─► MCP
                                                      └─► subagents
                                                           │
                                                           ▼
-                                                   createDeepAgent
+                                          agent engine (generateText/streamText)
                                                           │
                                                           ▼
                                        HTTP server  ──  browser UI (/agent)
@@ -103,11 +103,13 @@ with environment-variable overrides on top. See
 
 | Field | Description |
 |-------|-------------|
-| `model` | `provider:model` string. Defaults to `google-genai:gemini-3.5-flash`. Others: `anthropic:claude-sonnet-4-6`, `openai:gpt-4o`. |
-| `modelOptions` | Optional params (`temperature`, `maxTokens`, …) passed via `initChatModel`. |
+| `model` | `provider:model` string using AI SDK provider ids. E.g. `google:gemini-2.5-flash`, `anthropic:claude-sonnet-4-6`, `openai:gpt-4o`. |
+| `modelSettings` | Optional model parameters (`temperature`, `maxOutputTokens`, …) forwarded to the AI SDK. |
 | `systemPrompt` | The agent's system instructions. |
+| `maxSteps` | Maximum agentic loop steps (default `50`). |
+| `builtins` | Enable built-in tool groups: `{ "planning": true, "filesystem": true }`. |
 | `mcpServers` | Map of name → MCP server config (`stdio` subprocess or `http`/`sse` endpoint). Their tools are auto-loaded and prefixed `name__tool`. |
-| `tools` | Paths to local JS/TS modules exporting LangChain tools (resolved relative to the config file). |
+| `tools` | Paths to local JS/TS modules exporting AI SDK tools (resolved relative to the config file). |
 | `subagents` | Named specialist agents the main agent can delegate to; each can be scoped to a subset of tools. |
 | `tasks` | Named, triggerable jobs (prompt template + optional `responseSchema`). See [Triggering tasks](#triggering-tasks). |
 | `sandbox` | `true` (or an options object) to give the agent shell + filesystem access to its container. See [Sandbox](#sandbox). |
@@ -117,7 +119,7 @@ A minimal working config:
 
 ```jsonc
 {
-  "model": "google-genai:gemini-3.5-flash",
+  "model": "google:gemini-2.5-flash",
   "systemPrompt": "You are a helpful assistant.",
   "mcpServers": {
     // Points at a directory that exists in the container. The image roots the
@@ -208,7 +210,7 @@ The server is intended for a **closed cluster — there is no authentication.**
 | `POST /run/:task` | Trigger a named task. The main programmatic entrypoint. |
 | `GET /runs/:id` | Poll an async run by its `runId`. |
 | `POST /invoke` | Run the agent with raw messages/input; returns the full end state. |
-| `POST /stream` | Stream raw LangGraph `updates` as NDJSON (lower-level than `/agent/stream`). |
+| `POST /stream` | Stream raw agent step events as NDJSON (lower-level than `/agent/stream`). |
 
 `/invoke`, `/stream`, and `/agent/stream` accept either a full `messages` array
 or the shorthand `{"input": "..."}`.
@@ -279,8 +281,8 @@ A run record looks like:
 ```
 
 `output` is the agent's final text; `verdict` is the structured result (present
-only when the task declares a `responseSchema`); `result` is the full LangGraph
-end state. Any body key other than `async`/`callbackUrl` becomes a template
+only when the task declares a `responseSchema`); `result` is the full agent run
+record. Any body key other than `async`/`callbackUrl` becomes a template
 variable. Referencing a `{{variable}}` the payload didn't supply is an error
 (it never silently sends a literal `{{...}}` to the model).
 
@@ -320,7 +322,7 @@ Tasks without a `responseSchema` just return free-text `output`.
 ## Sandbox
 
 Set `sandbox: true` (or `SANDBOX=true`) to give the agent **shell and filesystem
-tools that act on the container it runs in** (deepagents' `LocalShellBackend`).
+tools that act on the container it runs in**.
 The agent can then run commands, install packages, read/write files, and use the
 pre-installed CLI tooling to achieve its goal. The Docker container is the
 isolation boundary — this is meant to run in a disposable container, not on a
@@ -370,7 +372,7 @@ servers work with no runtime downloads:
 ## Custom tools
 
 Drop a module next to your config and reference it from `tools`. The loader
-accepts a default export, a `tools` array export, or named tool exports — see
+accepts a default export, a `tools` array export, or named AI SDK tool exports — see
 [`tools/example-tool.js`](./tools/example-tool.js). Tool names appear in the UI
 sidebar under **Custom tools** and are usable by the agent immediately.
 
@@ -388,7 +390,7 @@ src/
   config.ts   # schema (zod) + file/env loading (model, tools, mcp, tasks, …)
   mcp.ts      # MultiServerMCPClient → tools
   tools.ts    # dynamic custom-tool loading
-  agent.ts    # createDeepAgent wiring (model + tools + subagents + sandbox)
+  agent.ts    # buildAgent wiring (model + tools + subagents + sandbox)
   runner.ts   # task template rendering + run registry + async/webhook
   server.ts   # Express HTTP API + UI routes (/agent, /agent/info, /agent/stream, …)
   index.ts    # entrypoint + graceful shutdown
