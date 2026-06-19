@@ -10,7 +10,13 @@ function rootOf(sandbox: Sandbox): string {
   return sandbox.rootDir ?? process.env.SANDBOX_ROOT ?? process.cwd();
 }
 
-/** Resolve a user-supplied path against root and reject escapes. */
+/**
+ * Resolve a user-supplied path against root and reject escapes. The check is
+ * lexical: it blocks `..` traversal and absolute paths, but does not resolve
+ * symlinks inside root that point outside it. This matches the threat model —
+ * the container is the isolation boundary, and when the sandbox is enabled
+ * `execute_bash` already grants unrestricted shell access to that container.
+ */
 function resolveInRoot(root: string, p: string): string {
   const abs = path.resolve(root, p);
   const rel = path.relative(root, abs);

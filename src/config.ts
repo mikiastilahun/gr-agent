@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
@@ -80,7 +80,9 @@ export type Sandbox = z.infer<typeof SandboxSchema>;
 
 async function maybeFromFile(value: string | undefined): Promise<string | undefined> {
   if (!value) return undefined;
-  if (existsSync(value)) return (await readFile(value, "utf8")).trim();
+  // Only treat the value as a file path when it points at an actual file; a
+  // value that happens to match a directory name is used as a literal prompt.
+  if (existsSync(value) && statSync(value).isFile()) return (await readFile(value, "utf8")).trim();
   return value;
 }
 
