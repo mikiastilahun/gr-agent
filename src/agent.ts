@@ -39,8 +39,8 @@ export async function buildAgent(config: AgentConfig): Promise<BuiltAgent> {
 
   // 2. Model: a bare "provider:model" string, or initChatModel when the
   //    deployment needs to tune parameters (temperature, maxTokens, ...).
-  const model = config.modelOptions
-    ? await initChatModel(config.model, config.modelOptions)
+  const model = config.modelSettings
+    ? await initChatModel(config.model, config.modelSettings)
     : config.model;
   console.log(`[agent] model = ${config.model}`);
 
@@ -58,7 +58,6 @@ export async function buildAgent(config: AgentConfig): Promise<BuiltAgent> {
       ...(config.sandbox.timeout != null ? { timeout: config.sandbox.timeout } : {}),
       ...(config.sandbox.maxOutputBytes != null ? { maxOutputBytes: config.sandbox.maxOutputBytes } : {}),
       ...(config.sandbox.env ? { env: config.sandbox.env } : {}),
-      ...(config.sandbox.virtualMode != null ? { virtualMode: config.sandbox.virtualMode } : {}),
     });
     console.log(`[agent] sandbox enabled (shell + filesystem), rootDir=${rootDir}`);
   }

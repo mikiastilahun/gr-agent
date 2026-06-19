@@ -192,7 +192,7 @@ function buildInfo(built: BuiltAgent, config: AgentConfig) {
 
   return {
     model: config.model,
-    modelOptions: config.modelOptions ?? null,
+    modelSettings: config.modelSettings ?? null,
     systemPrompt: config.systemPrompt,
     sandbox: { enabled: config.sandbox.enabled, rootDir: config.sandbox.rootDir ?? null },
     toolCount: built.toolNames.length,
