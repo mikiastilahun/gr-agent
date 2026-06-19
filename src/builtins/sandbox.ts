@@ -28,13 +28,19 @@ export function sandboxTools(sandbox: Sandbox): ToolSet {
 
   return {
     execute_bash: tool({
-      description: "Run a shell command inside the sandbox container and capture stdout/stderr/exit code.",
+      description: "Run a shell command inside the sandbox container and capture stdout/stderr/exit code. Returns timedOut/truncated flags when the command is killed by the timeout or its output exceeds the limit.",
       inputSchema: z.object({ command: z.string() }),
       execute: ({ command }) =>
         new Promise((resolve) => {
           exec(command, { cwd: root, env, timeout, maxBuffer }, (err, stdout, stderr) => {
             const code = err && typeof (err as { code?: unknown }).code === "number" ? (err as { code: number }).code : err ? 1 : 0;
-            resolve({ stdout: String(stdout), stderr: String(stderr), exitCode: code });
+            resolve({
+              stdout: String(stdout),
+              stderr: String(stderr),
+              exitCode: code,
+              ...(err && (err as { killed?: boolean }).killed ? { timedOut: true } : {}),
+              ...(err && (err as { code?: unknown }).code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" ? { truncated: true } : {}),
+            });
           });
         }),
     }),

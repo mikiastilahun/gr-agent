@@ -44,4 +44,11 @@ describe("sandbox tools", () => {
       tools.read_file.execute!({ path: "../../etc/passwd" }, {} as never),
     ).rejects.toThrow(/outside the sandbox/i);
   });
+
+  it("lists entries under rootDir", async () => {
+    const tools = sandboxTools({ enabled: true, rootDir: dir, inheritEnv: true });
+    await tools.write_file.execute!({ path: "f.txt", content: "x" }, {} as never);
+    const listed = (await tools.ls.execute!({}, {} as never)) as { entries: string[] };
+    expect(listed.entries).toContain("f.txt");
+  });
 });
