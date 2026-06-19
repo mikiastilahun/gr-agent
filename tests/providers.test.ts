@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveModel, KNOWN_PROVIDERS } from "../src/providers.js";
+import { resolveModel, KNOWN_PROVIDERS, buildRegistry } from "../src/providers.js";
 
 describe("providers", () => {
   it("lists the three supported providers", () => {
@@ -19,5 +19,10 @@ describe("providers", () => {
 
   it("throws when the id has no provider prefix", () => {
     expect(() => resolveModel("gpt-4o")).toThrow(/expected "provider:model"/i);
+  });
+
+  it("buildRegistry returns a registry with a languageModel method", () => {
+    const reg = buildRegistry();
+    expect(typeof reg.languageModel).toBe("function");
   });
 });

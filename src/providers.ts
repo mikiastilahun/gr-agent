@@ -15,7 +15,11 @@ export function buildRegistry() {
   });
 }
 
-const registry = buildRegistry();
+let registry: ReturnType<typeof buildRegistry> | undefined;
+
+function getRegistry() {
+  return (registry ??= buildRegistry());
+}
 
 /**
  * Resolve a "provider:model" id to an AI SDK language model. The provider must
@@ -31,5 +35,5 @@ export function resolveModel(modelId: string): LanguageModel {
   if (!KNOWN_PROVIDERS.includes(provider as KnownProvider)) {
     throw new Error(`Unknown provider "${provider}"; supported: ${KNOWN_PROVIDERS.join(", ")}`);
   }
-  return registry.languageModel(modelId as `${KnownProvider}:${string}`);
+  return getRegistry().languageModel(modelId as `${KnownProvider}:${string}`);
 }
