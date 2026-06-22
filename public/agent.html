@@ -419,7 +419,9 @@
           if (el) {
             const r = document.createElement("div");
             r.className = "result";
-            r.textContent = "↩ " + String(evt.content).slice(0, 500);
+            // AI SDK tools return structured values (objects); stringify them.
+            const content = typeof evt.content === "string" ? evt.content : JSON.stringify(evt.content);
+            r.textContent = "↩ " + content.slice(0, 500);
             el.append(r);
           }
         } else if (evt.type === "error") {
