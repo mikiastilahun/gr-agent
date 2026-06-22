@@ -3,6 +3,7 @@ import express from "express";
 import type { BuiltAgent } from "./agent.js";
 import type { AgentConfig } from "./config.js";
 import { RunRegistry, executeRun, postCallback } from "./runner.js";
+import { resolveContext, contextInfo, ContextValidationError } from "./context.js";
 
 // Static UI assets live in ./public at the project root (cwd), shipped alongside
 // the compiled dist/ in the image.
@@ -33,6 +34,23 @@ export async function startServer(built: BuiltAgent, config: AgentConfig): Promi
   const app = express();
   app.use(express.json({ limit: "10mb" }));
   const runs = new RunRegistry();
+
+  // Resolve merged context for a request; on validation failure, send 400 and
+  // return null so the caller bails before invoking the model.
+  const resolveOr400 = (
+    reqContext: unknown,
+    res: express.Response,
+  ): Record<string, unknown> | null => {
+    try {
+      return resolveContext(config, reqContext as Record<string, unknown> | undefined);
+    } catch (err) {
+      if (err instanceof ContextValidationError) {
+        res.status(400).json({ error: err.message });
+        return null;
+      }
+      throw err;
+    }
+  };
 
   app.get("/health", (_req, res) => {
     res.json({
@@ -69,12 +87,14 @@ export async function startServer(built: BuiltAgent, config: AgentConfig): Promi
       return;
     }
 
+    const context = resolveOr400((req.body as Record<string, unknown>)?.context, res);
+    if (context === null) return;
     res.setHeader("Content-Type", "application/x-ndjson");
     const emit = (evt: Record<string, unknown>) => res.write(JSON.stringify(evt) + "\n");
 
     try {
       // messages mode -> token-level text; updates mode -> tool calls/results.
-      const stream = await built.agent.stream(input, { streamMode: ["messages", "updates"] });
+      const stream = await built.agent.stream(input, { streamMode: ["messages", "updates"], context });
       for await (const part of stream) {
         // With multiple stream modes LangGraph yields [mode, data] tuples.
         const [mode, data] = Array.isArray(part) ? part : ["updates", part];
@@ -98,8 +118,11 @@ export async function startServer(built: BuiltAgent, config: AgentConfig): Promi
       return;
     }
 
-    // Separate control flags from template variables.
-    const { async: isAsync, callbackUrl, ...vars } = (req.body ?? {}) as Record<string, unknown>;
+    // Separate control flags and context from template variables.
+    const { async: isAsync, callbackUrl, context: reqContext, ...vars } =
+      (req.body ?? {}) as Record<string, unknown>;
+    const context = resolveOr400(reqContext, res);
+    if (context === null) return;
     const record = runs.create(taskName, vars);
     // Tasks with a responseSchema have their own structured-output agent.
     const agent = built.taskAgents.get(taskName) ?? built.agent;
@@ -107,14 +130,14 @@ export async function startServer(built: BuiltAgent, config: AgentConfig): Promi
     if (isAsync || callbackUrl) {
       // Fire-and-forget: respond now, finish in the background.
       res.status(202).json({ runId: record.runId, status: record.status });
-      void executeRun(agent, task, record).then((done) => {
+      void executeRun(agent, task, record, context).then((done) => {
         console.log(`[run] ${done.runId} (${taskName}) -> ${done.status}`);
         if (typeof callbackUrl === "string") void postCallback(callbackUrl, done);
       });
       return;
     }
 
-    const done = await executeRun(agent, task, record);
+    const done = await executeRun(agent, task, record, context);
     console.log(`[run] ${done.runId} (${taskName}) -> ${done.status}`);
     res.status(done.status === "failed" ? 500 : 200).json(done);
   });
@@ -131,7 +154,9 @@ export async function startServer(built: BuiltAgent, config: AgentConfig): Promi
   app.post("/invoke", async (req, res) => {
     try {
       const input = toAgentInput(req.body);
-      const result = await built.agent.invoke(input);
+      const context = resolveOr400((req.body as Record<string, unknown>)?.context, res);
+      if (context === null) return;
+      const result = await built.agent.invoke(input, { context });
       res.json(result);
     } catch (err) {
       res.status(500).json({ error: (err as Error).message });
@@ -141,8 +166,10 @@ export async function startServer(built: BuiltAgent, config: AgentConfig): Promi
   app.post("/stream", async (req, res) => {
     try {
       const input = toAgentInput(req.body);
+      const context = resolveOr400((req.body as Record<string, unknown>)?.context, res);
+      if (context === null) return;
       res.setHeader("Content-Type", "application/x-ndjson");
-      const stream = await built.agent.stream(input, { streamMode: "updates" });
+      const stream = await built.agent.stream(input, { streamMode: "updates", context });
       for await (const chunk of stream) {
         res.write(JSON.stringify(chunk) + "\n");
       }
@@ -194,6 +221,7 @@ function buildInfo(built: BuiltAgent, config: AgentConfig) {
     model: config.model,
     modelOptions: config.modelOptions ?? null,
     systemPrompt: config.systemPrompt,
+    context: contextInfo(config),
     sandbox: { enabled: config.sandbox.enabled, rootDir: config.sandbox.rootDir ?? null },
     toolCount: built.toolNames.length,
     mcpServers,

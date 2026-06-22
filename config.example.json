@@ -11,7 +11,7 @@
       "args": ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"]
     }
   },
-  "tools": ["./tools/example-tool.js"],
+  "tools": ["./tools/example-tool.js", "./tools/whoami-tool.js"],
   "sandbox": true,
   "subagents": [
     {
@@ -39,6 +39,19 @@
         "required": ["sentiment", "confidence", "summary"]
       }
     }
+  },
+  "context": {
+    "organization": "Acme Corp",
+    "environment": "production"
+  },
+  "contextSchema": {
+    "type": "object",
+    "properties": {
+      "organization": { "type": "string" },
+      "environment": { "type": "string", "enum": ["production", "staging"] },
+      "userId": { "type": "string" }
+    },
+    "required": ["organization"]
   },
   "host": "0.0.0.0",
   "port": 8080

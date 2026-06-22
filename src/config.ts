@@ -97,6 +97,18 @@ export const ConfigSchema = z.object({
   subagents: z.array(SubagentSchema).default([]),
   // Named tasks the agent can be triggered to perform, keyed by task name.
   tasks: z.record(TaskSchema).default({}),
+  // Static runtime context (key/value) folded into the agent's system prompt and
+  // exposed to tools via runtime.context. Per-request context is merged over this
+  // (request wins). See src/context.ts.
+  context: z.record(z.any()).default({}),
+  // Optional JSON Schema (object with "type":"object","properties",…) used to
+  // validate the merged context. Enforced subset: required, per-property type,
+  // and enum. Absent = no validation.
+  contextSchema: z.record(z.any()).optional(),
+  // Optional template controlling how context renders into the system prompt.
+  // {{key}} placeholders are filled from the merged context (missing => empty).
+  // Absent = an auto-generated "## Context" block listing all keys.
+  contextTemplate: z.string().optional(),
   // Shell + filesystem access to the container. `true`, or an options object.
   sandbox: SandboxSchema,
   // Bind address for the HTTP server.
@@ -159,6 +171,13 @@ export async function loadConfig(): Promise<AgentConfig> {
   if (process.env.MCP_SERVERS) {
     const envServers = z.record(McpServerSchema).parse(JSON.parse(process.env.MCP_SERVERS));
     parsed.mcpServers = { ...parsed.mcpServers, ...envServers };
+  }
+
+  // Static context can also be supplied via env as JSON (CONTEXT), merged on top
+  // of the file's context, e.g. CONTEXT='{"environment":"staging"}'.
+  if (process.env.CONTEXT) {
+    const envContext = z.record(z.any()).parse(JSON.parse(process.env.CONTEXT));
+    parsed.context = { ...parsed.context, ...envContext };
   }
 
   // Resolve relative tool module paths against the config directory.

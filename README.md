@@ -77,6 +77,78 @@ With the example config (Gemini + filesystem MCP + `add_numbers` tool + sandbox)
 
 ---
 
+## Runtime context
+
+Give the agent **context** — values it should know about for every request, such
+as the organization, environment, or the current user. Context reaches the agent
+two ways at once:
+
+- It's folded into the **system prompt** (the model sees it).
+- It's exposed to **tools** via `runtime.context` (code can read it).
+
+### Static context (config)
+
+Set defaults in `config.json`:
+
+```json
+{
+  "context": { "organization": "Acme Corp", "environment": "production" }
+}
+```
+
+By default these are appended to the system prompt as a `## Context` block. To
+control the wording (or to keep a key out of the prompt while still exposing it
+to tools), set a template:
+
+```json
+{
+  "contextTemplate": "You are operating for {{organization}} ({{environment}})."
+}
+```
+
+Optionally validate context with a JSON Schema (`required`, per-property `type`,
+and `enum` are enforced; extra keys are allowed):
+
+```json
+{
+  "contextSchema": {
+    "type": "object",
+    "properties": { "environment": { "type": "string", "enum": ["production", "staging"] } },
+    "required": ["organization"]
+  }
+}
+```
+
+You can also merge static context at deploy time via the `CONTEXT` env var:
+`CONTEXT='{"environment":"staging"}'`.
+
+### Dynamic context (per request)
+
+Every endpoint accepts an optional `context` object, deep-merged over the static
+context (request keys win):
+
+```bash
+curl -X POST localhost:8080/run/summarize \
+  -H 'content-type: application/json' \
+  -d '{"text":"...", "context": {"userId":"user-123","environment":"staging"}}'
+```
+
+Invalid context (failing `contextSchema`) returns **400** before the model runs.
+
+### Reading context in a tool
+
+The bundled `tools/whoami-tool.js` shows the pattern — the second argument to a
+tool is the runtime:
+
+```js
+export const whoami = tool(
+  async (_input, runtime) => JSON.stringify(runtime?.context ?? {}),
+  { name: "whoami", description: "Return the current runtime context as JSON.", schema: z.object({}) },
+);
+```
+
+---
+
 ## How it works
 
 ```

@@ -85,10 +85,14 @@ export async function executeRun(
   agent: AgentLike,
   task: Task,
   record: RunRecord,
+  context?: Record<string, unknown>,
 ): Promise<RunRecord> {
   try {
     const content = renderTemplate(task.prompt, record.input);
-    const result = await agent.invoke({ messages: [{ role: "user", content }] });
+    const input = { messages: [{ role: "user", content }] };
+    const result = context
+      ? await agent.invoke(input, { context })
+      : await agent.invoke(input);
     record.result = result;
     record.output = extractFinalText(result);
     // When a responseSchema is set, deepagents puts the parsed object here.

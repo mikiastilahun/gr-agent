@@ -4,6 +4,7 @@ import { toolStrategy } from "langchain";
 import type { StructuredToolInterface } from "@langchain/core/tools";
 import { loadMcpTools } from "./mcp.js";
 import { loadCustomTools } from "./tools.js";
+import { buildContextMiddleware, passthroughContextSchema } from "./context.js";
 import type { AgentConfig, Subagent } from "./config.js";
 import type { MultiServerMCPClient } from "@langchain/mcp-adapters";
 
@@ -63,12 +64,18 @@ export async function buildAgent(config: AgentConfig): Promise<BuiltAgent> {
     console.log(`[agent] sandbox enabled (shell + filesystem), rootDir=${rootDir}`);
   }
 
+  // Context engineering: a passthrough schema so tools can read runtime.context,
+  // plus middleware that appends the rendered context block to the system prompt.
+  const contextMiddleware = buildContextMiddleware(config);
+
   // Factory: shared model/tools/subagents/backend, optional structured responseFormat.
   const make = (responseFormat?: unknown): AgentLike =>
     createDeepAgent({
       model,
       tools,
       systemPrompt: config.systemPrompt,
+      contextSchema: passthroughContextSchema,
+      middleware: [contextMiddleware],
       ...(subagents.length > 0 ? { subagents } : {}),
       ...(backend ? { backend } : {}),
       ...(responseFormat ? { responseFormat } : {}),
