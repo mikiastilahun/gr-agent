@@ -22,7 +22,7 @@ cp config.example.json config.json
 # 2. Build and run. Mount the config (and tool modules it references); pass a key.
 docker build -t gr-agent .
 docker run --rm -p 8080:8080 \
-  -e MODEL=google:gemini-2.5-flash \
+  -e MODEL=google:gemini-3.5-flash \
   -e GOOGLE_API_KEY=your_key_here \
   -v "$PWD/config.json:/app/config.json:ro" \
   -v "$PWD/tools:/app/tools:ro" \
@@ -103,7 +103,7 @@ with environment-variable overrides on top. See
 
 | Field | Description |
 |-------|-------------|
-| `model` | `provider:model` string using AI SDK provider ids. E.g. `google:gemini-2.5-flash`, `anthropic:claude-sonnet-4-6`, `openai:gpt-4o`. |
+| `model` | `provider:model` string using AI SDK provider ids. E.g. `google:gemini-3.5-flash`, `anthropic:claude-sonnet-4-6`, `openai:gpt-4o`. |
 | `modelSettings` | Optional model parameters (`temperature`, `maxOutputTokens`, …) forwarded to the AI SDK. |
 | `systemPrompt` | The agent's system instructions. |
 | `maxSteps` | Maximum agentic loop steps (default `50`). |
@@ -119,7 +119,7 @@ A minimal working config:
 
 ```jsonc
 {
-  "model": "google:gemini-2.5-flash",
+  "model": "google:gemini-3.5-flash",
   "systemPrompt": "You are a helpful assistant.",
   "mcpServers": {
     // Points at a directory that exists in the container. The image roots the

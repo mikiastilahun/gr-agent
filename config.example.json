@@ -1,5 +1,5 @@
 {
-  "model": "google:gemini-2.5-flash",
+  "model": "google:gemini-3.5-flash",
   "modelSettings": { "temperature": 0 },
   "systemPrompt": "You are gr-agent, a helpful research assistant. Use the available tools to answer accurately. Cite sources when you use them.",
   "maxSteps": 50,

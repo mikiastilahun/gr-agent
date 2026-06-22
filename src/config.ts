@@ -58,7 +58,7 @@ export const BuiltinsSchema = z
   .default({ planning: true, filesystem: true });
 
 export const ConfigSchema = z.object({
-  model: z.string().default("google:gemini-2.5-flash"),
+  model: z.string().default("google:gemini-3.5-flash"),
   modelSettings: z.record(z.any()).optional(),
   systemPrompt: z.string().default("You are a helpful assistant."),
   maxSteps: z.coerce.number().default(50),
